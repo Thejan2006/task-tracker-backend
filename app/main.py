@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
-from app.routers import auth, users, tasks, categories, dashboard, otp
+from app.routers import auth, users, tasks, categories, dashboard, otp, projects, collaboration, attachments, teams, time_tracking, notifications
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from app.config import settings
@@ -35,6 +35,13 @@ app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.include_router(categories.router)
 app.include_router(dashboard.router)
 app.include_router(otp.router)
+app.include_router(projects.router)
+app.include_router(collaboration.subtasks_router)
+app.include_router(collaboration.comments_router)
+app.include_router(attachments.router)
+app.include_router(teams.router)
+app.include_router(time_tracking.router)
+app.include_router(notifications.router)
 Path("uploads/avatars").mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 @app.get("/")
