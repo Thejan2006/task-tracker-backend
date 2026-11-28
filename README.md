@@ -42,6 +42,44 @@ They are stored under `uploads/avatars` and served at `/uploads/...`; mount that
 directory as persistent storage in production. Restrict `allow_origins` in
 `app/main.py` to the frontend origin when deploying outside local development.
 
+## Collaboration and workflow endpoints
+
+All protected endpoints require `Authorization: Bearer <token>`.
+
+- `PATCH /tasks/{id}/status` updates `todo`, `in_progress`, `review`, or `done`
+  (`completed` is accepted as an alias for `done`) and persists Kanban ordering.
+- `GET /tasks/{id}/activity` retrieves immutable task activity history.
+- `GET/POST/PUT/DELETE /tasks/{task_id}/subtasks[/subtask_id]` manage subtasks.
+  Task responses include `subtask_progress` from 0 to 100.
+- `GET/POST/PUT/DELETE /tasks/{task_id}/comments[/comment_id]` manage comments.
+  Only the author or an administrator can edit or delete a comment.
+- `GET/POST/PUT/DELETE /projects[/project_id]` manage projects.
+- `GET/POST/PUT/DELETE /categories[/category_id]` manage categories.
+- `GET/POST /tasks/{task_id}/attachments` list and upload files.
+  `GET /tasks/{task_id}/attachments/{attachment_id}` downloads a file and
+  `DELETE ...` removes it. Uploads permit PDF, PNG, JPEG, DOCX, and XLSX up to
+  10 MB. Files are stored with UUID names under `uploads/tasks`.
+- `POST /teams`, `GET /teams`, `GET/PUT /teams/{team_id}`, member and invitation
+  routes, and task `team_id`/`assignee_id` fields provide team collaboration.
+- `POST /tasks/{task_id}/time/start`, `POST .../time/stop`, and
+  `GET .../time/history` manage persisted per-user timers.
+- `GET /notifications`, `GET /notifications/unread-count`,
+  `PATCH /notifications/{id}/read`, and `POST /notifications/read-all` manage
+  in-app notifications.
+
+## Deadline notification job
+
+Deadline notifications are deduplicated with `dedupe_key`. Run the local,
+database-backed sweep periodically (for example every hour):
+
+```bash
+python -m app.notification_jobs
+```
+
+It creates approaching-deadline and overdue notifications for task owners and
+assignees. An administrator can also call `POST /notifications/generate-deadline`
+for an on-demand run.
+
 ## Tests
 
 Run `python -m pytest -q`. The repository tests use an in-memory SQLite override;
