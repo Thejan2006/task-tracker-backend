@@ -46,6 +46,9 @@ class CategoryBase(BaseModel):
 class CategoryCreate(CategoryBase):
     pass
 
+class CategoryUpdate(BaseModel):
+    name: str
+
 # Response Schema: Data returned to the Client
 class CategoryResponse(CategoryBase):
     id: int
@@ -66,6 +69,9 @@ class TaskCreate(BaseModel):
     status: Literal["todo", "in_progress", "review", "done"] = "todo"
     position: Optional[int] = None
     is_completed: Optional[bool] = None
+    project_id: Optional[int] = None
+    team_id: Optional[int] = None
+    assignee_id: Optional[int] = None
 
 class TaskUpdate(BaseModel):
     title: Optional[str] = None
@@ -76,6 +82,12 @@ class TaskUpdate(BaseModel):
     status: Optional[Literal["todo", "in_progress", "review", "done"]] = None
     position: Optional[int] = None
     is_completed: Optional[bool] = None
+    project_id: Optional[int] = None
+    team_id: Optional[int] = None
+    assignee_id: Optional[int] = None
+
+class TaskStatusUpdate(BaseModel):
+    status: Literal["todo", "in_progress", "review", "done", "completed"]
 
 class TaskResponse(BaseModel):
     id: int
@@ -91,6 +103,10 @@ class TaskResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     category: Optional[CategoryResponse] = None #  Category details related to the task are returned in a nested format.
+    project_id: Optional[int] = None
+    team_id: Optional[int] = None
+    assignee_id: Optional[int] = None
+    subtask_progress: int = 0
 
     class Config:
         from_attributes = True
@@ -117,6 +133,7 @@ class ActivityResponse(BaseModel):
     message: str
     task_id: Optional[int] = None
     created_at: datetime
+    details: Optional[Dict[str, object]] = None
     class Config:
         from_attributes = True
 
@@ -131,3 +148,157 @@ class DashboardStats(BaseModel):
 class VerifyOTP(BaseModel):
     email: EmailStr
     otp: str
+
+
+# Projects
+class ProjectCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+    team_id: Optional[int] = None
+
+class ProjectUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    team_id: Optional[int] = None
+
+class ProjectResponse(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    owner_id: int
+    team_id: Optional[int] = None
+    created_at: datetime
+    class Config:
+        from_attributes = True
+
+
+# Subtasks
+class SubtaskCreate(BaseModel):
+    title: str
+    description: Optional[str] = None
+    position: Optional[int] = None
+    is_completed: Optional[bool] = False
+
+class SubtaskUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    position: Optional[int] = None
+    is_completed: Optional[bool] = None
+
+class SubtaskResponse(BaseModel):
+    id: int
+    task_id: int
+    title: str
+    description: Optional[str] = None
+    is_completed: bool
+    position: int
+    created_at: datetime
+    updated_at: datetime
+    class Config:
+        from_attributes = True
+
+
+# Comments
+class CommentCreate(BaseModel):
+    content: str
+
+class CommentUpdate(BaseModel):
+    content: str
+
+class CommentResponse(BaseModel):
+    id: int
+    task_id: int
+    author_id: int
+    content: str
+    created_at: datetime
+    updated_at: datetime
+    class Config:
+        from_attributes = True
+
+
+# Attachments and teams
+class AttachmentResponse(BaseModel):
+    id: int
+    task_id: int
+    uploader_id: int
+    original_name: str
+    content_type: str
+    size_bytes: int
+    created_at: datetime
+    class Config:
+        from_attributes = True
+
+class TeamCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+
+class TeamUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+
+class TeamMemberResponse(BaseModel):
+    id: int
+    team_id: int
+    user_id: int
+    role: str
+    invited_at: datetime
+    accepted_at: Optional[datetime] = None
+    class Config:
+        from_attributes = True
+
+class TeamResponse(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    owner_id: int
+    created_at: datetime
+    class Config:
+        from_attributes = True
+
+class TeamInviteCreate(BaseModel):
+    invitee_id: int
+    role: Literal["admin", "member"] = "member"
+
+class TeamInvitationResponse(BaseModel):
+    id: int
+    team_id: int
+    invitee_id: int
+    token: str
+    role: str
+    status: str
+    created_at: datetime
+    expires_at: datetime
+    class Config:
+        from_attributes = True
+
+class TeamMemberRoleUpdate(BaseModel):
+    role: Literal["admin", "member"]
+
+
+# Time tracking
+class TimeSessionResponse(BaseModel):
+    id: int
+    task_id: int
+    user_id: int
+    started_at: datetime
+    ended_at: Optional[datetime] = None
+    elapsed_seconds: Optional[int] = None
+    class Config:
+        from_attributes = True
+
+class TimeHistoryResponse(BaseModel):
+    task_id: int
+    total_seconds: int
+    sessions: List[TimeSessionResponse]
+
+
+# Notifications
+class NotificationResponse(BaseModel):
+    id: int
+    task_id: Optional[int] = None
+    type: str
+    message: str
+    is_read: bool
+    created_at: datetime
+    class Config:
+        from_attributes = True
