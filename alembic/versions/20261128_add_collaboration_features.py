@@ -12,10 +12,34 @@ branch_labels = None
 depends_on = None
 
 
+def _ensure_index(table_name, index_name, columns, unique=False):
+    inspector = sa.inspect(op.get_bind())
+    if table_name not in inspector.get_table_names():
+        raise RuntimeError(f"Cannot create index {index_name}: table {table_name} is missing")
+
+    indexes = {index["name"]: index for index in inspector.get_indexes(table_name)}
+    existing = indexes.get(index_name)
+    if existing:
+        existing_columns = tuple(existing.get("column_names") or ())
+        if existing_columns != tuple(columns) or bool(existing["unique"]) != unique:
+            raise RuntimeError(
+                f"Existing index {index_name} on {table_name} has an unexpected definition"
+            )
+        return
+
+    op.create_index(index_name, table_name, columns, unique=unique)
+
+
 def upgrade():
     bind = op.get_bind()
     inspector = sa.inspect(bind)
     tables = set(inspector.get_table_names())
+    missing_dependencies = {"users", "tasks"} - tables
+    if missing_dependencies:
+        raise RuntimeError(
+            "Cannot add collaboration features; required tables are missing: "
+            + ", ".join(sorted(missing_dependencies))
+        )
 
     if "teams" not in tables:
         op.create_table(
@@ -36,7 +60,6 @@ def upgrade():
             sa.Column("team_id", sa.Integer(), sa.ForeignKey("teams.id", ondelete="SET NULL"), nullable=True),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("CURRENT_TIMESTAMP")),
         )
-        op.create_index("ix_projects_owner_team", "projects", ["owner_id", "team_id"])
 
     if "team_members" not in tables:
         op.create_table(
@@ -49,7 +72,6 @@ def upgrade():
             sa.Column("accepted_at", sa.DateTime(timezone=True), nullable=True),
             sa.UniqueConstraint("team_id", "user_id", name="uq_team_member"),
         )
-        op.create_index("ix_team_members_team_role", "team_members", ["team_id", "role"])
 
     if "team_invitations" not in tables:
         op.create_table(
@@ -65,7 +87,6 @@ def upgrade():
             sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
             sa.UniqueConstraint("token", name="uq_team_invitations_token"),
         )
-        op.create_index("ix_team_invitations_token", "team_invitations", ["token"], unique=True)
 
     if "tasks" in inspector.get_table_names():
         task_columns = {c["name"] for c in inspector.get_columns("tasks")}
@@ -109,7 +130,7 @@ def upgrade():
             sa.Column("content_type", sa.String(), nullable=False),
             sa.Column("size_bytes", sa.Integer(), nullable=False),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("CURRENT_TIMESTAMP")),
-            sa.UniqueConstraint("stored_name", name=f"uq_{table_name}_stored_name"),
+            sa.UniqueConstraint("stored_name", name="uq_attachments_stored_name"),
         ]),
         ("time_sessions", [
             sa.Column("id", sa.Integer(), primary_key=True),
@@ -133,10 +154,13 @@ def upgrade():
         if table_name not in inspector.get_table_names():
             op.create_table(table_name, *columns)
 
-    op.create_index("ix_subtasks_task_position", "subtasks", ["task_id", "position"], unique=False)
-    op.create_index("ix_comments_task_created", "comments", ["task_id", "created_at"], unique=False)
-    op.create_index("ix_time_sessions_task_user", "time_sessions", ["task_id", "user_id"], unique=False)
-    op.create_index("ix_notifications_user_created", "notifications", ["user_id", "created_at"], unique=False)
+    _ensure_index("projects", "ix_projects_owner_team", ["owner_id", "team_id"])
+    _ensure_index("team_members", "ix_team_members_team_role", ["team_id", "role"])
+    _ensure_index("team_invitations", "ix_team_invitations_token", ["token"], unique=True)
+    _ensure_index("subtasks", "ix_subtasks_task_position", ["task_id", "position"])
+    _ensure_index("comments", "ix_comments_task_created", ["task_id", "created_at"])
+    _ensure_index("time_sessions", "ix_time_sessions_task_user", ["task_id", "user_id"])
+    _ensure_index("notifications", "ix_notifications_user_created", ["user_id", "created_at"])
 
 
 def downgrade():
